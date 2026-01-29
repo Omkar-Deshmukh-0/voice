@@ -1,0 +1,1351 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Voice AI Assistant - 3D Visualizer</title>
+    <style>
+        body { 
+            margin: 0; 
+            overflow: hidden; 
+            background-color: #000; 
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; 
+        }
+        canvas { display: block; }
+
+        /* Initial Click to Start Overlay */
+        #startOverlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.9);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 9999;
+            cursor: pointer;
+        }
+
+        #startOverlay.hidden {
+            display: none;
+        }
+
+        .start-content {
+            text-align: center;
+            color: white;
+        }
+
+        .start-content h1 {
+            font-size: 32px;
+            margin-bottom: 20px;
+        }
+
+        .start-content p {
+            font-size: 18px;
+            opacity: 0.8;
+            animation: pulse 2s ease-in-out infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 0.8; }
+            50% { opacity: 0.4; }
+        }
+
+        /* Top Right Controls */
+        .top-controls {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            display: flex;
+            gap: 15px;
+            align-items: center;
+            z-index: 100;
+        }
+
+        /* Gender Switch */
+        .gender-switch {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 25px;
+            padding: 6px;
+            display: flex;
+            gap: 4px;
+        }
+
+        .gender-option {
+            padding: 8px 20px;
+            border-radius: 20px;
+            color: rgba(255, 255, 255, 0.6);
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-size: 14px;
+            font-weight: 500;
+            background: transparent;
+            border: none;
+        }
+
+        .gender-option.active {
+            background: rgba(255, 255, 255, 0.25);
+            color: white;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+        }
+
+        .gender-option:hover:not(.active) {
+            color: rgba(255, 255, 255, 0.9);
+        }
+
+        /* Language Selector */
+        .language-selector {
+            position: relative;
+        }
+
+        .language-btn {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 25px;
+            padding: 10px 24px;
+            color: white;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .language-btn:hover {
+            background: rgba(255, 255, 255, 0.15);
+            transform: translateY(-2px);
+        }
+
+        .language-menu {
+            position: absolute;
+            top: calc(100% + 10px);
+            right: 0;
+            background: rgba(20, 20, 30, 0.95);
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 15px;
+            padding: 10px;
+            min-width: 200px;
+            display: none;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+            animation: slideDown 0.3s ease;
+        }
+
+        @keyframes slideDown {
+            from {
+                opacity: 0;
+                transform: translateY(-10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .language-menu.active {
+            display: block;
+        }
+
+        .language-option {
+            padding: 12px 16px;
+            color: rgba(255, 255, 255, 0.7);
+            cursor: pointer;
+            border-radius: 10px;
+            transition: all 0.2s ease;
+            font-size: 14px;
+        }
+
+        .language-option:hover {
+            background: rgba(255, 255, 255, 0.1);
+            color: white;
+        }
+
+        .language-option.selected {
+            background: rgba(255, 255, 255, 0.15);
+            color: white;
+            font-weight: 600;
+        }
+
+        .language-option.disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+        }
+
+        /* Bottom Form Toggle */
+        .form-toggle {
+            position: absolute;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 100;
+        }
+
+        .manual-fill-btn {
+            background: transparent;
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            color: rgba(255, 255, 255, 0.8);
+            padding: 12px 28px;
+            border-radius: 25px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+            transition: all 0.3s ease;
+            backdrop-filter: blur(10px);
+        }
+
+        .manual-fill-btn:hover {
+            background: rgba(255, 255, 255, 0.1);
+            border-color: rgba(255, 255, 255, 0.5);
+            color: white;
+            transform: translateY(-2px);
+        }
+
+        /* Form Modal */
+        .form-modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.8);
+            backdrop-filter: blur(10px);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            animation: fadeIn 0.3s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        .form-modal.active {
+            display: flex;
+        }
+
+        .form-container {
+            background: rgba(20, 20, 30, 0.95);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 20px;
+            padding: 40px;
+            max-width: 400px;
+            width: 90%;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+            animation: slideUp 0.3s ease;
+        }
+
+        @keyframes slideUp {
+            from {
+                opacity: 0;
+                transform: translateY(30px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .form-container h2 {
+            color: white;
+            margin: 0 0 30px 0;
+            font-size: 24px;
+            font-weight: 600;
+        }
+
+        .form-group {
+            margin-bottom: 25px;
+        }
+
+        .form-group label {
+            display: block;
+            color: rgba(255, 255, 255, 0.7);
+            margin-bottom: 8px;
+            font-size: 14px;
+            font-weight: 500;
+        }
+
+        .form-group input,
+        .form-group select {
+            width: 100%;
+            padding: 12px 16px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 12px;
+            color: white;
+            font-size: 14px;
+            box-sizing: border-box;
+            transition: all 0.3s ease;
+        }
+
+        .form-group input:focus,
+        .form-group select:focus {
+            outline: none;
+            border-color: rgba(255, 255, 255, 0.4);
+            background: rgba(255, 255, 255, 0.08);
+        }
+
+        .form-group select option {
+            background: #1a1a2e;
+            color: white;
+        }
+
+        .form-buttons {
+            display: flex;
+            gap: 15px;
+            margin-top: 30px;
+        }
+
+        .form-buttons button {
+            flex: 1;
+            padding: 14px;
+            border: none;
+            border-radius: 12px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .submit-btn {
+            background: rgba(255, 255, 255, 0.9);
+            color: #000;
+        }
+
+        .submit-btn:hover {
+            background: white;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(255, 255, 255, 0.3);
+        }
+
+        .cancel-btn {
+            background: rgba(255, 255, 255, 0.1);
+            color: white;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .cancel-btn:hover {
+            background: rgba(255, 255, 255, 0.15);
+        }
+
+        /* Logo (Top Left) */
+        .logo-container {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            z-index: 100;
+            width: 160px;
+            height: 90px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            backdrop-filter: blur(10px);
+        }
+
+        .logo-placeholder {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            border-radius: 12px;
+        }
+
+        /* Chatbot Icon (Bottom Right) */
+        .chatbot-container {
+            position: absolute;
+            bottom: 30px;
+            right: 30px;
+            z-index: 100;
+            width: 60px;
+            height: 60px;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            backdrop-filter: blur(10px);
+        }
+
+        .chatbot-container:hover {
+            background: rgba(255, 255, 255, 0.15);
+            transform: translateY(-4px);
+            box-shadow: 0 8px 24px rgba(255, 255, 255, 0.2);
+        }
+
+        .chatbot-container.enabled {
+            border: 2px solid rgba(100, 255, 218, 0.5);
+            box-shadow: 0 0 20px rgba(100, 255, 218, 0.3);
+        }
+
+        .chatbot-icon {
+            font-size: 24px;
+        }
+
+        /* Dropdown arrow for language */
+        .dropdown-arrow {
+            font-size: 10px;
+            transition: transform 0.3s ease;
+        }
+
+        .language-selector.active .dropdown-arrow {
+            transform: rotate(180deg);
+        }
+
+        /* Voice Status Indicator */
+        .voice-status {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(20, 20, 30, 0.95);
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            border-radius: 20px;
+            padding: 20px 40px;
+            color: white;
+            font-size: 16px;
+            font-weight: 500;
+            z-index: 99;
+            display: none;
+            backdrop-filter: blur(20px);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+            text-align: center;
+        }
+
+        .voice-status.active {
+            display: block;
+            animation: statusPulse 2s ease-in-out infinite;
+        }
+
+        @keyframes statusPulse {
+            0%, 100% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+            50% { opacity: 0.9; transform: translate(-50%, -50%) scale(1.02); }
+        }
+
+        .listening-indicator {
+            display: inline-block;
+            width: 10px;
+            height: 10px;
+            background: #ff4444;
+            border-radius: 50%;
+            margin-left: 10px;
+            animation: blink 1s ease-in-out infinite;
+        }
+
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.3; }
+        }
+
+        /* Lil-GUI Styling */
+/* Optimized Lil-GUI Styling */
+.lil-gui {
+    --width: 220px; /* Makes the panel much slimmer */
+    --background-color: rgba(20, 20, 30, 0.7) !important;
+    --backdrop-filter: blur(12px);
+    font-size: 11px !important; /* Smaller text for a compact look */
+}
+
+.lil-gui.root {
+    position: fixed !important;
+    top: 120px !important; /* Placed below your logo */
+    left: 20px !important;
+    bottom: auto !important; /* Prevents it from stretching to the bottom */
+    max-height: calc(100vh - 150px);
+}
+
+/* This ensures that when the menu is collapsed, 
+   it only shows the "Controls" title bar */
+.lil-gui.closed .widgets {
+    display: none;
+}
+
+    </style>
+</head>
+<body>
+    <!-- Click to Start Overlay -->
+    <div id="startOverlay">
+        <div class="start-content">
+            <h1>🎙️ Voice AI Assistant</h1>
+            <p>Click anywhere to start</p>
+        </div>
+    </div>
+
+    <!-- Voice Status Indicator -->
+    <div class="voice-status" id="voiceStatus">
+        <span id="statusText">Initializing...</span>
+    </div>
+
+    <!-- Logo (Top Left) -->
+    <div class="logo-container">
+        <img src="assets/photos/logo3.png" alt="Logo" class="logo-placeholder" 
+             onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
+        <div style="color: rgba(255,255,255,0.3); font-size: 12px; display: none;">Logo</div>
+    </div>
+
+    <!-- Top Right Controls -->
+    <div class="top-controls">
+        <!-- Gender Switch -->
+        <div class="gender-switch">
+            <button class="gender-option" data-gender="M">Male</button>
+            <button class="gender-option active" data-gender="F">Female</button>
+        </div>
+
+        <!-- Language Selector -->
+        <div class="language-selector">
+            <button class="language-btn">
+                <span id="currentLang">MA</span>
+                <span class="dropdown-arrow">▼</span>
+            </button>
+            <div class="language-menu">
+                <div class="language-option" data-lang="EN">English</div>
+                <div class="language-option selected" data-lang="MA">Marathi (मराठी)</div>
+                <div class="language-option" data-lang="HI">Hindi (हिंदी)</div>
+                <div class="language-option" data-lang="TL">Telugu (తెలుగు)</div>
+                <div class="language-option disabled" data-lang="TA">Tamil (தமிழ்)</div>
+                <div class="language-option disabled" data-lang="KN">Kannada (ಕನ್ನಡ)</div>
+                <div class="language-option disabled" data-lang="GU">Gujarati (ગુજરાતી)</div>
+                <div class="language-option disabled" data-lang="BN">Bengali (বাংলা)</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bottom Form Toggle -->
+    <div class="form-toggle">
+        <button class="manual-fill-btn">Want to fill manually?</button>
+    </div>
+
+    <!-- Form Modal -->
+    <div class="form-modal">
+        <div class="form-container">
+            <h2>Tell us about yourself</h2>
+            <form id="userForm">
+                <div class="form-group">
+                    <label for="nickname">Nickname</label>
+                    <input type="text" id="nickname" placeholder="Enter your nickname" required>
+                </div>
+                <div class="form-group">
+                    <label for="birthYear">Birth Year</label>
+                    <select id="birthYear" required>
+                        <option value="">Select your birth year</option>
+                    </select>
+                </div>
+                <div class="form-buttons">
+                    <button type="button" class="cancel-btn">Cancel</button>
+                    <button type="submit" class="submit-btn">Submit</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Chatbot Icon (Bottom Right) -->
+    <div class="chatbot-container">
+        <div class="chatbot-icon">💬</div>
+    </div>
+
+    <!-- Shaders -->
+    <script id="vertexshader" type="x-shader/x-vertex">
+        uniform float u_time;
+        uniform float u_frequency;
+
+        vec3 mod289(vec3 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
+        vec4 mod289(vec4 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
+        vec4 permute(vec4 x) { return mod289(((x*34.0)+10.0)*x); }
+        vec4 taylorInvSqrt(vec4 r) { return 1.79284291400159 - 0.85373472095314 * r; }
+        vec3 fade(vec3 t) { return t*t*t*(t*(t*6.0-15.0)+10.0); }
+
+        float pnoise(vec3 P, vec3 rep) {
+            vec3 Pi0 = mod(floor(P), rep);
+            vec3 Pi1 = mod(Pi0 + vec3(1.0), rep);
+            Pi0 = mod289(Pi0); Pi1 = mod289(Pi1);
+            vec3 Pf0 = fract(P);
+            vec3 Pf1 = Pf0 - vec3(1.0);
+            vec4 ix = vec4(Pi0.x, Pi1.x, Pi0.x, Pi1.x);
+            vec4 iy = vec4(Pi0.yy, Pi1.yy);
+            vec4 iz0 = Pi0.zzzz; vec4 iz1 = Pi1.zzzz;
+            vec4 ixy = permute(permute(ix) + iy);
+            vec4 ixy0 = permute(ixy + iz0);
+            vec4 ixy1 = permute(ixy + iz1);
+            vec4 gx0 = ixy0 * (1.0 / 7.0);
+            vec4 gy0 = fract(floor(gx0) * (1.0 / 7.0)) - 0.5;
+            gx0 = fract(gx0);
+            vec4 gz0 = vec4(0.5) - abs(gx0) - abs(gy0);
+            vec4 sz0 = step(gz0, vec4(0.0));
+            gx0 -= sz0 * (step(0.0, gx0) - 0.5);
+            gy0 -= sz0 * (step(0.0, gy0) - 0.5);
+            vec4 gx1 = ixy1 * (1.0 / 7.0);
+            vec4 gy1 = fract(floor(gx1) * (1.0 / 7.0)) - 0.5;
+            gx1 = fract(gx1);
+            vec4 gz1 = vec4(0.5) - abs(gx1) - abs(gy1);
+            vec4 sz1 = step(gz1, vec4(0.0));
+            gx1 -= sz1 * (step(0.0, gx1) - 0.5);
+            gy1 -= sz1 * (step(0.0, gy1) - 0.5);
+            vec3 g000 = vec3(gx0.x,gy0.x,gz0.x); vec3 g100 = vec3(gx0.y,gy0.y,gz0.y);
+            vec3 g010 = vec3(gx0.z,gy0.z,gz0.z); vec3 g110 = vec3(gx0.w,gy0.w,gz0.w);
+            vec3 g001 = vec3(gx1.x,gy1.x,gz1.x); vec3 g101 = vec3(gx1.y,gy1.y,gz1.y);
+            vec3 g011 = vec3(gx1.z,gy1.z,gz1.z); vec3 g111 = vec3(gx1.w,gy1.w,gz1.w);
+            vec4 norm0 = taylorInvSqrt(vec4(dot(g000, g000), dot(g010, g010), dot(g100, g100), dot(g110, g110)));
+            g000 *= norm0.x; g010 *= norm0.y; g100 *= norm0.z; g110 *= norm0.w;
+            vec4 norm1 = taylorInvSqrt(vec4(dot(g001, g001), dot(g011, g011), dot(g101, g101), dot(g111, g111)));
+            g001 *= norm1.x; g011 *= norm1.y; g101 *= norm1.z; g111 *= norm1.w;
+            float n000 = dot(g000, Pf0);
+            float n100 = dot(g100, vec3(Pf1.x, Pf0.yz));
+            float n010 = dot(g010, vec3(Pf0.x, Pf1.y, Pf0.z));
+            float n110 = dot(g110, vec3(Pf1.xy, Pf0.z));
+            float n001 = dot(g001, vec3(Pf0.xy, Pf1.z));
+            float n101 = dot(g101, vec3(Pf1.x, Pf0.y, Pf1.z));
+            float n011 = dot(g011, vec3(Pf0.x, Pf1.yz));
+            float n111 = dot(g111, Pf1);
+            vec3 fade_xyz = fade(Pf0);
+            vec4 n_z = mix(vec4(n000, n100, n010, n110), vec4(n001, n101, n011, n111), fade_xyz.z);
+            vec2 n_yz = mix(n_z.xy, n_z.zw, fade_xyz.y);
+            float n_xyz = mix(n_yz.x, n_yz.y, fade_xyz.x);
+            return 2.2 * n_xyz;
+        }
+
+        void main() {
+            float noise = 3.0 * pnoise(position + u_time, vec3(10.0));
+            float displacement = (u_frequency / 30.0) * (noise / 10.0);
+            vec3 newPosition = position + normal * displacement;
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(newPosition, 1.0);
+        }
+    </script>
+
+    <script id="fragmentshader" type="x-shader/x-fragment">
+        uniform float u_red;
+        uniform float u_blue;
+        uniform float u_green;
+        void main() {
+            gl_FragColor = vec4(vec3(u_red, u_green, u_blue), 1.0);
+        }
+    </script>
+
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+                "three/examples/jsm/postprocessing/EffectComposer": "https://unpkg.com/three@0.160.0/examples/jsm/postprocessing/EffectComposer.js",
+                "three/examples/jsm/postprocessing/RenderPass": "https://unpkg.com/three@0.160.0/examples/jsm/postprocessing/RenderPass.js",
+                "three/examples/jsm/postprocessing/UnrealBloomPass": "https://unpkg.com/three@0.160.0/examples/jsm/postprocessing/UnrealBloomPass.js",
+                "three/examples/jsm/postprocessing/OutputPass": "https://unpkg.com/three@0.160.0/examples/jsm/postprocessing/OutputPass.js",
+                "lil-gui": "https://cdn.jsdelivr.net/npm/lil-gui@0.19/+esm"
+            }
+        }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer';
+        import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass';
+        import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass';
+        import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass';
+        import { GUI } from 'lil-gui';
+
+        // ============================================
+        // GLOBAL USER DATA - Accessible from anywhere
+        // ============================================
+        window.userData = {
+            name: "User",
+            birthYear: "1980",
+            language: "MA",
+            gender: "F"
+        };
+
+        // ============================================
+        // CONFIGURATION
+        // ============================================
+        const CONFIG = {
+            OPENROUTER_API_KEY: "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",
+            SITE_URL: window.location.href,
+            SITE_NAME: "Voice AI Assistant",
+            AUDIO_BASE_PATH: "assets/audio/",
+            SUPPORTED_LANGUAGES: ["EN", "HI", "MA", "TL"],
+            LISTEN_TIMEOUT: 10000,
+            SILENCE_THRESHOLD: 3000,
+        };
+
+        // ============================================
+        // STATE MANAGEMENT
+        // ============================================
+        const state = {
+            currentStep: 0,
+            isListening: false,
+            isSpeaking: false,
+            hasStarted: false,
+            secondDialogueAttempt: 1,
+            recognition: null,
+            listeningTimeout: null,
+            audioContext: null,
+            isAudioContextReady: false
+        };
+
+        // ============================================
+        // THREE.JS SETUP
+        // ============================================
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.outputColorSpace = THREE.SRGBColorSpace;
+        document.body.appendChild(renderer.domElement);
+
+        const scene = new THREE.Scene();
+        const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.set(6, 8, 14);
+
+        const listener = new THREE.AudioListener();
+        camera.add(listener);
+        const sound = new THREE.Audio(listener);
+        const analyser = new THREE.AudioAnalyser(sound, 32);
+
+        const params = {
+            red: 1.0, green: 1.0, blue: 1.0,
+            threshold: 0.5, strength: 0.4, radius: 0.8
+        };
+
+        const uniforms = {
+            u_time: { value: 0.0 },
+            u_frequency: { value: 0.0 },
+            u_red: { value: params.red },
+            u_green: { value: params.green },
+            u_blue: { value: params.blue }
+        };
+
+        const mat = new THREE.ShaderMaterial({
+            wireframe: true,
+            uniforms,
+            vertexShader: document.getElementById('vertexshader').textContent,
+            fragmentShader: document.getElementById('fragmentshader').textContent,
+        });
+
+        const geo = new THREE.IcosahedronGeometry(4, 30);
+        const mesh = new THREE.Mesh(geo, mat);
+        scene.add(mesh);
+
+        const renderScene = new RenderPass(scene, camera);
+        const bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight));
+        bloomPass.threshold = params.threshold;
+        bloomPass.strength = params.strength;
+        bloomPass.radius = params.radius;
+
+        const outputPass = new OutputPass();
+        const bloomComposer = new EffectComposer(renderer);
+        bloomComposer.addPass(renderScene);
+        bloomComposer.addPass(bloomPass);
+        bloomComposer.addPass(outputPass);
+
+        const gui = new GUI({ title: 'Visualizer Settings' });
+        gui.close(); // Starts the panel collapsed so it doesn't hide your main content
+
+        const colorsFolder = gui.addFolder('Colors');
+        colorsFolder.add(params, 'red', 0, 1).onChange(v => uniforms.u_red.value = v);
+        colorsFolder.add(params, 'green', 0, 1).onChange(v => uniforms.u_green.value = v);
+        colorsFolder.add(params, 'blue', 0, 1).onChange(v => uniforms.u_blue.value = v);
+
+        const bloomFolder = gui.addFolder('Bloom');
+        bloomFolder.add(params, 'threshold', 0, 1).onChange(v => bloomPass.threshold = v);
+        bloomFolder.add(params, 'strength', 0, 3).onChange(v => bloomPass.strength = v);
+        bloomFolder.add(params, 'radius', 0, 1).onChange(v => bloomPass.radius = v);
+
+        let mouseX = 0, mouseY = 0;
+        document.addEventListener('mousemove', (e) => {
+            mouseX = (e.clientX - window.innerWidth / 2) / 100;
+            mouseY = (e.clientY - window.innerHeight / 2) / 100;
+        });
+
+        const clock = new THREE.Clock();
+        function animate() {
+            camera.position.x += (mouseX - camera.position.x) * 0.05;
+            camera.position.y += (-mouseY - camera.position.y) * 0.5;
+            camera.lookAt(scene.position);
+            uniforms.u_time.value = clock.getElapsedTime();
+            uniforms.u_frequency.value = analyser.getAverageFrequency();
+            bloomComposer.render();
+            requestAnimationFrame(animate);
+        }
+        animate();
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            bloomComposer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        // ============================================
+        // UTILITY FUNCTIONS
+        // ============================================
+        function showStatus(message) {
+            const statusDiv = document.getElementById('voiceStatus');
+            const statusText = document.getElementById('statusText');
+            statusText.innerHTML = message;
+            statusDiv.classList.add('active');
+        }
+
+        function hideStatus() {
+            const statusDiv = document.getElementById('voiceStatus');
+            statusDiv.classList.remove('active');
+        }
+
+        function updateLanguageUI(lang) {
+            document.getElementById('currentLang').textContent = lang;
+            document.querySelectorAll('.language-option').forEach(option => {
+                option.classList.remove('selected');
+                if (option.dataset.lang === lang) {
+                    option.classList.add('selected');
+                }
+            });
+        }
+
+        function updateGenderUI(gender) {
+            document.querySelectorAll('.gender-option').forEach(btn => {
+                btn.classList.remove('active');
+                if (btn.dataset.gender === gender) {
+                    btn.classList.add('active');
+                }
+            });
+        }
+
+        function getAudioPath(language, dialogueNumber, gender) {
+            const paddedNum = String(dialogueNumber).padStart(2, '0');
+            return `${CONFIG.AUDIO_BASE_PATH}${language}/${language}-${paddedNum}-${gender}.mp3`;
+        }
+
+        // ============================================
+        // IP-BASED LANGUAGE DETECTION
+        // ============================================
+        async function detectLanguageFromIP() {
+            try {
+                const response = await fetch('https://ipapi.co/json/');
+                const data = await response.json();
+                
+                console.log('IP Location detected:', data);
+                
+                const regionLanguageMap = {
+                    'Maharashtra': 'MA',
+                    'Goa': 'MA',
+                    'Telangana': 'TL',
+                    'Andhra Pradesh': 'TL',
+                    'Karnataka': 'TL',
+                    'Tamil Nadu': 'TL',
+                };
+                
+                const detectedLanguage = regionLanguageMap[data.region] || 'MA';
+                window.userData.language = detectedLanguage;
+                
+                console.log('Language set to:', detectedLanguage);
+                updateLanguageUI(detectedLanguage);
+                
+                return detectedLanguage;
+            } catch (error) {
+                console.log('IP detection failed, defaulting to Marathi');
+                window.userData.language = 'MA';
+                updateLanguageUI('MA');
+                return 'MA';
+            }
+        }
+
+        // ============================================
+        // AUDIO PLAYBACK
+        // ============================================
+        function playDialogue(dialogueNumber, onComplete) {
+            const lang = window.userData.language;
+            const gender = window.userData.gender;
+            const audioPath = getAudioPath(lang, dialogueNumber, gender);
+            
+            console.log(`Playing dialogue ${dialogueNumber}: ${audioPath}`);
+            showStatus(`AI is speaking...`);
+            
+            if (sound.isPlaying) {
+                sound.stop();
+            }
+            
+            const audioLoader = new THREE.AudioLoader();
+            audioLoader.load(
+                audioPath,
+                function(buffer) {
+                    sound.setBuffer(buffer);
+                    sound.setLoop(false);
+                    sound.setVolume(1.0);
+                    
+                    state.isSpeaking = true;
+                    sound.play();
+                    
+                    sound.onEnded = function() {
+                        state.isSpeaking = false;
+                        console.log(`Dialogue ${dialogueNumber} finished`);
+                        hideStatus();
+                        if (onComplete) {
+                            setTimeout(onComplete, 500);
+                        }
+                    };
+                },
+                undefined,
+                function(error) {
+                    console.error('Error loading audio:', error);
+                    state.isSpeaking = false;
+                    hideStatus();
+                    if (onComplete) {
+                        setTimeout(onComplete, 500);
+                    }
+                }
+            );
+        }
+
+        // ============================================
+        // SPEECH RECOGNITION
+        // ============================================
+        function initializeSpeechRecognition() {
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            
+            if (!SpeechRecognition) {
+                console.error('Speech recognition not supported');
+                alert('Speech recognition is not supported in your browser. Please use Chrome or Edge.');
+                return null;
+            }
+            
+            const recognition = new SpeechRecognition();
+            recognition.continuous = false;
+            recognition.interimResults = false;
+            recognition.lang = 'en-US';
+            
+            return recognition;
+        }
+
+        function startListening(onResult, onNoInput) {
+            if (state.isListening || state.isSpeaking) {
+                console.log('Already listening or speaking');
+                return;
+            }
+            
+            if (!state.recognition) {
+                state.recognition = initializeSpeechRecognition();
+                if (!state.recognition) {
+                    onNoInput();
+                    return;
+                }
+            }
+            
+            state.isListening = true;
+            showStatus('Listening... <span class="listening-indicator"></span>');
+            
+            state.listeningTimeout = setTimeout(() => {
+                console.log('Listening timeout - no input');
+                stopListening();
+                onNoInput();
+            }, CONFIG.LISTEN_TIMEOUT);
+            
+            state.recognition.onresult = (event) => {
+                clearTimeout(state.listeningTimeout);
+                const transcript = event.results[0][0].transcript;
+                console.log('Recognized:', transcript);
+                stopListening();
+                onResult(transcript);
+            };
+            
+            state.recognition.onerror = (event) => {
+                console.error('Recognition error:', event.error);
+                clearTimeout(state.listeningTimeout);
+                stopListening();
+                
+                if (event.error === 'no-speech') {
+                    onNoInput();
+                } else {
+                    onNoInput();
+                }
+            };
+            
+            try {
+                state.recognition.start();
+                console.log('Speech recognition started');
+            } catch (error) {
+                console.error('Failed to start recognition:', error);
+                stopListening();
+                onNoInput();
+            }
+        }
+
+        function stopListening() {
+            if (state.recognition) {
+                try {
+                    state.recognition.stop();
+                } catch (error) {
+                    console.log('Recognition already stopped');
+                }
+            }
+            state.isListening = false;
+            clearTimeout(state.listeningTimeout);
+            hideStatus();
+        }
+
+        // ============================================
+        // LLM API CALLS
+        // ============================================
+        async function callLLM(systemPrompt, userMessage) {
+            try {
+                const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+                    method: "POST",
+                    headers: {
+                        "Authorization": `Bearer ${CONFIG.OPENROUTER_API_KEY}`,
+                        "HTTP-Referer": CONFIG.SITE_URL,
+                        "X-Title": CONFIG.SITE_NAME,
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({
+                        "model": "google/gemini-2.0-flash-exp:free",
+                        "messages": [
+                            { "role": "system", "content": systemPrompt },
+                            { "role": "user", "content": userMessage }
+                        ]
+                    })
+                });
+                
+                const data = await response.json();
+                console.log('LLM Response:', data);
+                
+                if (data.choices && data.choices[0] && data.choices[0].message) {
+                    return data.choices[0].message.content.trim();
+                }
+                
+                throw new Error('Invalid response from LLM');
+            } catch (error) {
+                console.error('LLM API Error:', error);
+                return null;
+            }
+        }
+
+        async function detectLanguageAndGender(transcript) {
+            const systemPrompt = `You will be given a text transcribed from speech recognition. From that, determine which language and Voice Gender (Male/Female) the user is most likely wanting for conversation: English, Marathi, Hindi, or Telugu. Reply with that code EN, MA, HI, TL followed by M or F. 
+
+So if User most likely wants Telugu Male, reply with TL-M
+If user wants Hindi Female, reply with HI-F
+
+Do not reply anything else. Current language is "${window.userData.language}"`;
+
+            const result = await callLLM(systemPrompt, transcript);
+            
+            if (result && result.match(/^(EN|MA|HI|TL)-(M|F)$/)) {
+                const [lang, gender] = result.split('-');
+                return { language: lang, gender: gender };
+            }
+            
+            return { 
+                language: window.userData.language, 
+                gender: window.userData.gender 
+            };
+        }
+
+        async function extractNameAndBirthYear(transcript) {
+            const systemPrompt = `You are given text transcript from voice recognition when the user was asked to tell their name and birth year. Try to figure out from the text what their name and birth year is. If nothing conclusive is there, default to:
+
+{
+  "name": "User",
+  "birthYear": "1980"
+}
+
+Make sure your response contains only this type of text in JSON format, nothing more. Either enter the values got from response text or give the default.`;
+
+            const result = await callLLM(systemPrompt, transcript);
+            
+            try {
+                let cleanResult = result.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
+                const data = JSON.parse(cleanResult);
+                
+                return {
+                    name: data.name || "User",
+                    birthYear: data.birthYear || data.birth_year || "1980"
+                };
+            } catch (error) {
+                console.error('Failed to parse name/birthyear:', error);
+                return { name: "User", birthYear: "1980" };
+            }
+        }
+
+        // ============================================
+        // VOICE FLOW HANDLERS
+        // ============================================
+        function handleDialogue1Complete() {
+            console.log('Dialogue 1 complete. Starting to listen...');
+            
+            startListening(
+                async (transcript) => {
+                    console.log('User response after Dialogue 1:', transcript);
+                    
+                    const detected = await detectLanguageAndGender(transcript);
+                    console.log('Detected preferences:', detected);
+                    
+                    window.userData.language = detected.language;
+                    window.userData.gender = detected.gender;
+                    
+                    updateLanguageUI(detected.language);
+                    updateGenderUI(detected.gender);
+                    
+                    state.currentStep = 2;
+                    playDialogue(2, handleDialogue2Complete);
+                },
+                () => {
+                    console.log('No input after Dialogue 1. Moving to Dialogue 2.');
+                    state.currentStep = 2;
+                    playDialogue(2, handleDialogue2Complete);
+                }
+            );
+        }
+
+        function handleDialogue2Complete() {
+            console.log('Dialogue 2 complete. Starting to listen...');
+            
+            startListening(
+                async (transcript) => {
+                    console.log('User response after Dialogue 2:', transcript);
+                    
+                    const userData = await extractNameAndBirthYear(transcript);
+                    console.log('Extracted user data:', userData);
+                    
+                    window.userData.name = userData.name;
+                    window.userData.birthYear = userData.birthYear;
+                    
+                    state.currentStep = 4;
+                    playDialogue(4, handleDialogue4Complete);
+                },
+                () => {
+                    console.log('No input after Dialogue 2.');
+                    
+                    if (state.secondDialogueAttempt === 1) {
+                        console.log('Playing Dialogue 2 again...');
+                        state.secondDialogueAttempt = 2;
+                        playDialogue(2, handleDialogue2SecondAttempt);
+                    } else {
+                        console.log('Moving to Dialogue 3.');
+                        state.currentStep = 3;
+                        playDialogue(3, handleDialogue3Complete);
+                    }
+                }
+            );
+        }
+
+        function handleDialogue2SecondAttempt() {
+            console.log('Dialogue 2 (second attempt) complete. Starting to listen...');
+            
+            startListening(
+                async (transcript) => {
+                    console.log('User response after Dialogue 2 (second):', transcript);
+                    
+                    const userData = await extractNameAndBirthYear(transcript);
+                    console.log('Extracted user data:', userData);
+                    
+                    window.userData.name = userData.name;
+                    window.userData.birthYear = userData.birthYear;
+                    
+                    state.currentStep = 4;
+                    playDialogue(4, handleDialogue4Complete);
+                },
+                () => {
+                    console.log('No input after Dialogue 2 (second). Moving to Dialogue 3.');
+                    state.currentStep = 3;
+                    playDialogue(3, handleDialogue3Complete);
+                }
+            );
+        }
+
+        function handleDialogue3Complete() {
+            console.log('Dialogue 3 complete. Starting to listen...');
+            
+            startListening(
+                async (transcript) => {
+                    console.log('User response after Dialogue 3:', transcript);
+                    
+                    const userData = await extractNameAndBirthYear(transcript);
+                    console.log('Extracted user data:', userData);
+                    
+                    window.userData.name = userData.name;
+                    window.userData.birthYear = userData.birthYear;
+                    
+                    state.currentStep = 4;
+                    playDialogue(4, handleDialogue4Complete);
+                },
+                () => {
+                    console.log('No input after Dialogue 3. Moving to Dialogue 4.');
+                    state.currentStep = 4;
+                    playDialogue(4, handleDialogue4Complete);
+                }
+            );
+        }
+
+        function handleDialogue4Complete() {
+            console.log('Dialogue 4 complete. Voice flow finished!');
+            console.log('Final user data:', window.userData);
+            
+            sessionStorage.setItem('userData', JSON.stringify(window.userData));
+            localStorage.setItem('userData', JSON.stringify(window.userData));
+            
+            enableChatbot();
+        }
+
+        function enableChatbot() {
+            const chatbotContainer = document.querySelector('.chatbot-container');
+            chatbotContainer.classList.add('enabled');
+            console.log('Chatbot enabled. User can now interact.');
+        }
+
+        // ============================================
+        // UI EVENT HANDLERS
+        // ============================================
+        
+        // Gender Switch
+        document.querySelectorAll('.gender-option').forEach(btn => {
+            btn.addEventListener('click', function() {
+                document.querySelectorAll('.gender-option').forEach(b => b.classList.remove('active'));
+                this.classList.add('active');
+                window.userData.gender = this.dataset.gender;
+                console.log('Gender manually changed to:', window.userData.gender);
+            });
+        });
+
+        // Language Selector
+        const languageBtn = document.querySelector('.language-btn');
+        const languageMenu = document.querySelector('.language-menu');
+        const languageSelector = document.querySelector('.language-selector');
+
+        languageBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            languageMenu.classList.toggle('active');
+            languageSelector.classList.toggle('active');
+        });
+
+        document.addEventListener('click', () => {
+            languageMenu.classList.remove('active');
+            languageSelector.classList.remove('active');
+        });
+
+        document.querySelectorAll('.language-option').forEach(option => {
+            option.addEventListener('click', function() {
+                if (this.classList.contains('disabled')) {
+                    alert(`${this.textContent} is not yet available. Coming soon!`);
+                    return;
+                }
+                
+                const selectedLang = this.dataset.lang;
+                
+                if (CONFIG.SUPPORTED_LANGUAGES.includes(selectedLang)) {
+                    document.querySelectorAll('.language-option').forEach(o => o.classList.remove('selected'));
+                    this.classList.add('selected');
+                    window.userData.language = selectedLang;
+                    document.getElementById('currentLang').textContent = selectedLang;
+                    console.log('Language manually changed to:', selectedLang);
+                    
+                    if (state.currentStep > 0 && state.currentStep <= 4 && state.hasStarted) {
+                        stopListening();
+                        playDialogue(state.currentStep, () => {
+                            console.log('Replayed dialogue in new language');
+                        });
+                    }
+                }
+            });
+        });
+
+        // Form Modal
+        const formModal = document.querySelector('.form-modal');
+        const manualFillBtn = document.querySelector('.manual-fill-btn');
+        const cancelBtn = document.querySelector('.cancel-btn');
+        const userForm = document.getElementById('userForm');
+        const birthYearSelect = document.getElementById('birthYear');
+
+        for (let year = 2020; year >= 1940; year--) {
+            const option = document.createElement('option');
+            option.value = year;
+            option.textContent = year;
+            birthYearSelect.appendChild(option);
+        }
+
+        manualFillBtn.addEventListener('click', () => {
+            formModal.classList.add('active');
+        });
+
+        cancelBtn.addEventListener('click', () => {
+            formModal.classList.remove('active');
+        });
+
+        formModal.addEventListener('click', (e) => {
+            if (e.target === formModal) {
+                formModal.classList.remove('active');
+            }
+        });
+
+        userForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            
+            const nickname = document.getElementById('nickname').value;
+            const birthYear = document.getElementById('birthYear').value;
+            
+            window.userData.name = nickname;
+            window.userData.birthYear = birthYear;
+            
+            console.log('Form submitted:', window.userData);
+            
+            sessionStorage.setItem('userData', JSON.stringify(window.userData));
+            localStorage.setItem('userData', JSON.stringify(window.userData));
+            
+            stopListening();
+            if (sound && sound.isPlaying) {
+                sound.stop();
+            }
+            
+            formModal.classList.remove('active');
+            userForm.reset();
+            
+            alert('Data saved successfully!\n\nUser Data:\n' + JSON.stringify(window.userData, null, 2) + '\n\nYou can now proceed to the next page.');
+        });
+
+        // Chatbot Click Handler
+        document.querySelector('.chatbot-container').addEventListener('click', () => {
+            console.log('Chatbot clicked. User data:', window.userData);
+            alert('Chatbot feature ready!\n\nUser Data:\n' + JSON.stringify(window.userData, null, 2));
+        });
+
+        // ============================================
+        // START OVERLAY HANDLER
+        // ============================================
+        const startOverlay = document.getElementById('startOverlay');
+
+        startOverlay.addEventListener('click', async () => {
+            if (state.hasStarted) return;
+            
+            state.hasStarted = true;
+            startOverlay.classList.add('hidden');
+            
+            console.log('User clicked to start. Initializing...');
+            
+            // Detect language from IP
+            await detectLanguageFromIP();
+            
+            // Small delay then start voice flow
+            setTimeout(() => {
+                console.log('Starting voice flow with Dialogue 1');
+                state.currentStep = 1;
+                playDialogue(1, handleDialogue1Complete);
+            }, 1000);
+        });
+
+        // ============================================
+        // DEBUGGING
+        // ============================================
+        window.userData_debug = window.userData;
+        window.state_debug = state;
+        window.CONFIG_debug = CONFIG;
+        
+        console.log('Voice Assistant initialized!');
+        console.log('Click anywhere to start the voice flow');
+        console.log('Access user data: window.userData');
+    </script>
+</body>
+</html>
